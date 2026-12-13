@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlbusHouseLP – Reservas</title>
+<meta name="theme-color" content="#e8194f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="robots" content="noindex">
+<style>
+  html, body { margin: 0; height: 100%; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #222; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center; }
+  img { width: 96px; height: 96px; border-radius: 22px; }
+  a.btn, button { font: inherit; font-weight: 600; background: #e8194f; color: #fff; border: 0; border-radius: 999px; padding: 12px 26px; text-decoration: none; cursor: pointer; }
+  button.alt { background: #fff; color: #222; border: 1px solid #ccc; }
+  p { color: #717171; margin: 0; max-width: 340px; }
+  #install { display: none; }
+</style>
+</head>
+<body>
+<img src="icon-192.png" alt="">
+<h1 style="margin:0;font-size:22px">Reservas</h1>
+<a class="btn" id="open" href="#">Abrir calendario</a>
+<button class="alt" id="install">Instalar en el teléfono</button>
+<p id="hint"></p>
+<script>
+  const APP = 'https://script.google.com/macros/s/AKfycbyuiqs2txlGSNSJP3uerXycoMF5bu30pi51RF6RhzpiYAGJXRFXHgSJHC3DwUwL8UHZpg/exec';
+  document.getElementById('open').href = APP;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone) {
+    location.replace(APP);            // opened from the home-screen icon: go straight to the calendar
+  } else {
+    let prompt = null;
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; document.getElementById('install').style.display = 'inline-block'; });
+    document.getElementById('install').onclick = async () => { if (!prompt) return; prompt.prompt(); await prompt.userChoice; prompt = null; document.getElementById('install').style.display = 'none'; };
+    addEventListener('appinstalled', () => { document.getElementById('hint').textContent = 'Instalada. Ábrela desde el icono "Reservas".'; });
+    document.getElementById('hint').textContent = 'Para instalarla: menú ⋮ del navegador → "Instalar app" / "Añadir a pantalla de inicio".';
+  }
+</script>
+</body>
+</html>
