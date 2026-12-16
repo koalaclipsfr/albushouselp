@@ -19,7 +19,7 @@
 </style>
 </head>
 <body>
-<iframe id="cal" title="Reservas" allow="clipboard-write"></iframe>
+<iframe id="cal" title="Reservas" allow="clipboard-write; microphone"></iframe>
 <button id="install">Instalar app</button>
 <script>
   // The calendar (Google Apps Script) runs inside this frame: no Google banner, no address bar.
@@ -30,9 +30,47 @@
   addEventListener('message', e => {
     if (!/^https:\/\/[a-z0-9.-]+[.-]script\.googleusercontent\.com$/.test(e.origin)) return;
     const d = e.data || {};
+    if (d.type === 'albus-hello') { e.source.postMessage({ type: 'albus-host', mic: !!(navigator.mediaDevices && window.MediaRecorder) }, e.origin); return; }
+    if (d.type === 'albus-mic') { mic.src = e.source; mic.origin = e.origin; if (d.cmd === 'start') micStart(); else micStop(d.cmd === 'stop'); return; }
     if (d.type === 'albus-vibrate') { try { navigator.vibrate(Math.min(60, +d.ms || 18)); } catch (x) {} return; }
     if (d.type === 'albus-pin') { if (d.pin) localStorage.setItem('albusPin', d.pin); else localStorage.removeItem('albusPin'); }
   });
+  // Dictado del Asistente: Google no deja usar el micrófono dentro de su marco, así que graba esta página
+  // y le pasa el audio a la app (la app lo manda al PC, que lo transcribe con Whisper).
+  const mic = { src: null, origin: '', rec: null, stream: null, ctx: null, timer: 0, meter: 0, send: false };
+  const micSay = m => { try { mic.src && mic.src.postMessage(m, mic.origin); } catch (x) {} };
+  async function micStart() {
+    if (mic.rec) return;
+    try {
+      mic.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      const type = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+      const rec = mic.rec = new MediaRecorder(mic.stream, type ? { mimeType: type, audioBitsPerSecond: 24000 } : {});
+      const chunks = []; mic.send = false;
+      rec.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); };
+      rec.onstop = () => {
+        clearTimeout(mic.timer); clearInterval(mic.meter);
+        mic.stream.getTracks().forEach(t => t.stop()); try { mic.ctx && mic.ctx.close(); } catch (x) {}
+        mic.rec = null; mic.ctx = null;
+        if (!mic.send || !chunks.length) return micSay({ type: 'albus-mic-state', state: 'idle' });
+        const fr = new FileReader();
+        fr.onload = () => micSay({ type: 'albus-mic-audio', b64: String(fr.result).split(',')[1] || '', mime: rec.mimeType });
+        fr.readAsDataURL(new Blob(chunks, { type: rec.mimeType }));
+      };
+      rec.start(1000);
+      micSay({ type: 'albus-mic-state', state: 'rec' });
+      mic.timer = setTimeout(() => micStop(true), 180000); // máx. 3 minutos
+      try { // nivel de voz para la animación del botón
+        mic.ctx = new AudioContext(); const an = mic.ctx.createAnalyser(); an.fftSize = 512;
+        mic.ctx.createMediaStreamSource(mic.stream).connect(an); const buf = new Uint8Array(an.fftSize);
+        mic.meter = setInterval(() => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); micSay({ type: 'albus-mic-level', v: Math.min(1, m / 60) }); }, 90);
+      } catch (x) {}
+    } catch (err) {
+      mic.rec = null;
+      micSay({ type: 'albus-mic-state', state: 'error', error: err && err.name === 'NotAllowedError'
+        ? 'Sin permiso de micrófono. Actívalo en Ajustes → Aplicaciones → AHLP → Permisos → Micrófono.' : String(err && err.message || err) });
+    }
+  }
+  function micStop(send) { if (!mic.rec) return micSay({ type: 'albus-mic-state', state: 'idle' }); mic.send = send; mic.rec.stop(); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   let prompt = null;
   const btn = document.getElementById('install');
