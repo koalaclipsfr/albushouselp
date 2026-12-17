@@ -505,6 +505,13 @@
   .copybox { margin: 10px 0 4px; background: #FCFAF4; border: 1px solid #e4dccb; border-radius: 14px; padding: 12px 14px; }
   .copybox .ct { white-space: pre-wrap; }
   .copyb { margin-top: 10px; background: var(--accent) !important; color: #fff; border: 0; padding: 8px 18px; border-radius: 999px; font-weight: 600; }
+  #doorsBox .drow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+  #doorsBox .drow b { display: block; font-size: 16px; } #doorsBox .drow small { color: var(--muted); font-size: 13px; }
+  .dbtn { background: var(--accent); color: #fff; border: 0; border-radius: 999px; padding: 10px 20px; font-weight: 700; min-width: 96px; }
+  .dbtn.armed { background: #b8860b; } .dbtn:disabled { opacity: .45; }
+  #ewlConnect { margin-top: 10px; }
+  .dlogh { margin: 16px 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); } .dlog { font-size: 13px; color: var(--muted); padding: 2px 0; }
+  .dlink { width: 100%; margin-top: 14px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 12px; font-weight: 700; color: var(--accent); }
 </style>
 </head>
 <body>
@@ -540,7 +547,7 @@
     <button class="icon" id="dNext" title="Día siguiente"><svg class="ic" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
     <button class="icon" id="dReload" title="Actualizar">↻</button>
   </div>
-  <div id="dBody"><div id="dList"></div><div id="tasks"></div></div>
+  <div id="dBody"><div id="dList"></div><div id="tasks"></div><div id="doorsBox"></div></div>
 </div></section>
 <section class="page" id="pgMsg">
   <div class="ptitle"><button class="icon" id="mBack" title="Volver" style="display:none"><svg class="ic" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><h1 id="mTitle">Mensajes</h1><span id="mStatus" style="font-size:12px;color:var(--muted)"></span><button class="icon" id="mReload" title="Actualizar">↻</button></div>
@@ -675,9 +682,17 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
       `<div class="dates"><div><small>Llegada</small>${pretty(e.start)}</div><div><small>Salida</small>${pretty(e.end)}</div><div><small>Noches</small>${nights}</div></div>` +
       `<div class="edit"><input id="newName" placeholder="Nombre del huésped" value="${esc(editable(e))}"><button id="saveName">Guardar</button></div><div class="msg" id="nameMsg"></div>` +
       (e.desc ? `<pre>${link(e.desc)}</pre>` : '') +
+      (/^(Bentagache|Raymond)\b/.test(e.room || '') && e.kind !== 'block' ? '<button class="dlink" id="doorLnk">Copiar enlace de puertas para el huésped</button><div class="msg" id="doorMsg"></div>' : '') +
       (e.direct ? '<button class="del" id="delBk">Eliminar reserva</button><div id="delBox"></div>' : '');
     if (!$('sheet').classList.contains('open')) { navPush(); sheetPushed = true; }
     $('sheet').classList.add('open');
+    if ($('doorLnk')) $('doorLnk').onclick = () => {
+      $('doorMsg').textContent = 'Creando enlace…';
+      run('doorLink', e.id).then(r => {
+        const done = () => { $('doorMsg').textContent = '✓ Copiado. Abre: ' + r.doors.join(', ') + ', del ' + pretty(e.start) + ' (00:00) al ' + pretty(e.end) + ' (13:00).'; };
+        (navigator.clipboard ? navigator.clipboard.writeText(r.url) : Promise.reject()).then(done).catch(() => { $('doorMsg').innerHTML = 'Cópialo: <input style="width:100%" readonly value="' + esc(r.url) + '" onclick="this.select()">'; });
+      }).catch(err => { if (!pinError(err)) $('doorMsg').textContent = err.message || String(err); });
+    };
     if (e.direct) $('delBk').onclick = () => {
       $('delBk').style.display = 'none';
       $('delBox').innerHTML = `<div class="confirm"><b>¿Eliminar la reserva de ${esc(editable(e) || e.label)}?</b>` +
@@ -1139,12 +1154,38 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
 
   // ---- tabs ----
   let tab = 'cal';
+  // ---- Puertas (eWeLink): abrir desde la app; Doors.gs ----
+  function loadDoors() {
+    const box = $('doorsBox'); if (!PIN) return;
+    if (!box.innerHTML) box.innerHTML = '<h3>Puertas</h3><div class="none">Cargando…</div>';
+    run('doorList').then(r => {
+      const log = (r.log || []).map(l => `<div class="dlog">${new Date(l.t).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${esc(l.door)} · ${esc(l.who)}</div>`).join('');
+      let body;
+      if (!r.setup) body = '<div class="none">Falta configurar eWeLink (APPID). Pídeselo a Claude.</div>';
+      else if (!r.connected) body = (r.error ? `<div class="err" style="padding:4px 0">${esc(r.error)}</div>` : '<div class="none">eWeLink no está conectado.</div>') +
+        '<button class="dbtn" id="ewlConnect">Conectar eWeLink</button>';
+      else body = r.doors.map(d => `<div class="drow"><div><b>${esc(d.name)}</b><small>${!d.found ? 'no está en la cuenta' : d.online ? 'conectada' : 'desconectada'}</small></div>` +
+        `<button class="dbtn" data-id="${d.id}" ${d.online ? '' : 'disabled'}>Abrir</button></div>`).join('');
+      box.innerHTML = '<h3>Puertas</h3>' + body + (log ? '<div class="dlogh">Últimas aperturas</div>' + log : '');
+      if ($('ewlConnect')) $('ewlConnect').onclick = () => run('doorLoginUrl').then(u => { location.href = u; }).catch(e => toast(e.message || String(e)));
+      box.querySelectorAll('.drow .dbtn').forEach(b => {
+        let armed = 0;
+        b.onclick = () => {
+          if (Date.now() - armed > 4000) { armed = Date.now(); b.textContent = '¿Abrir?'; b.classList.add('armed');
+            setTimeout(() => { if (armed && Date.now() - armed >= 4000) { b.textContent = 'Abrir'; b.classList.remove('armed'); } }, 4100); return; }
+          armed = 0; b.disabled = true; b.classList.remove('armed'); b.textContent = 'Abriendo…';
+          run('doorOpen', b.dataset.id).then(() => { b.textContent = '✓ Abierta'; try { navigator.vibrate && navigator.vibrate(30); } catch (x) {} setTimeout(loadDoors, 2500); })
+            .catch(e => { if (pinError(e)) return; b.disabled = false; b.textContent = 'Abrir'; toast(e.message || String(e)); });
+        };
+      });
+    }).catch(e => { if (!pinError(e)) box.innerHTML = `<h3>Puertas</h3><div class="err">${esc(e.message || e)}</div>`; });
+  }
   function showTab(t) {
     tab = t;
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
     ['cal', 'day', 'msg', 'pri', 'ai'].forEach(x => $('pg' + x.charAt(0).toUpperCase() + x.slice(1)).classList.toggle('on', x === t));
     if ($('sheet').classList.contains('open')) { $('sheet').classList.remove('open'); if (sheetPushed && !restoring) { sheetPushed = false; } }
-    if (t === 'day') { loadDay(); loadTasks(); }
+    if (t === 'day') { loadDay(); loadTasks(); loadDoors(); }
     if (t === 'msg') loadMsgs(false);
     if (t === 'pri') loadPriceRooms();
     if (t === 'ai') renderChat();
@@ -1185,7 +1226,7 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
     if (!PIN) return;
     dayCache = {}; data = null; tasks = null; pRooms = null;
     load();
-    if (tab === 'day') { loadDay(); loadTasks(); }
+    if (tab === 'day') { loadDay(); loadTasks(); loadDoors(); }
     if (tab === 'pri') loadPriceRooms();
     if (msgs || tab === 'msg') loadMsgs(true);
   }
