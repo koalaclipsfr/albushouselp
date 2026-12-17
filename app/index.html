@@ -500,6 +500,8 @@
   .ainote b { color: var(--ink); }
 
   .legend { flex-wrap: nowrap; white-space: nowrap; overflow-x: auto; scrollbar-width: none; gap: 8px; padding: 8px 10px; font-size: 11.5px; justify-content: space-between; }
+  .doall { margin-top: 12px; width: 100%; background: var(--accent) !important; color: #fff; border: 0; padding: 11px; border-radius: 999px; }
+  .bub.pend { opacity: .7; font-style: italic; }
 </style>
 </head>
 <body>
@@ -1037,11 +1039,18 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
     if (a.tipo === 'precio') return `<div class="act" id="${id}"><div class="h">Precio directo</div><div class="d">${esc(a.habitacion)} · ${pretty(a.llegada)} → ${pretty(a.salida)} · ${a.huespedes || 1} huésp.</div><button>Calcular</button><div class="r"></div></div>`;
     if (a.tipo === 'respuesta') { const t = msgs && msgs.threads.find(x => x.key === a.key);
       return `<div class="act" id="${id}"><div class="h">Respuesta para ${esc(t ? t.guest : a.key)}</div><div class="d">${esc(a.texto)}</div><button>Abrir en Mensajes para revisar y enviar</button><div class="r"></div></div>`; }
+    if (a.tipo === 'renombrar') return `<div class="act" id="${id}"><div class="h">Cambiar nombre</div><div class="d">${esc(a.habitacion)} · ${pretty(a.llegada)} → ${pretty(a.salida)}\n→ <b>${esc(a.nombre)}</b></div><button>Cambiar nombre</button><div class="r"></div></div>`;
     if (a.tipo === 'norma') return `<div class="act" id="${id}"><div class="h">${a.modo === 'deshacer' ? 'Deshacer el último cambio de normas' : 'Cambiar las normas'}</div><div class="d">${esc(a.resumen || '')}` +
       (a.modo === 'deshacer' ? '' : `\n<small style="color:var(--muted)">${esc(a.modo || 'añadir')}${a.seccion ? ' · ' + esc(a.seccion.replace(/^#+\s*/, '')) : ''}</small>` +
         (a.buscar ? `\n<s style="color:var(--muted)">${esc(a.buscar)}</s>` : '') + (a.texto ? '\n' + esc(a.texto) : '')) +
       `</div><button>${a.modo === 'deshacer' ? 'Deshacer' : 'Guardar en las normas'}</button><div class="r"></div></div>`;
     return '';
+  }
+  // lo ya hecho queda guardado en el chat (no se puede pulsar dos veces tras recargar la conversación)
+  function markDone(el, html) {
+    const m = el.id.match(/^act-(\d+)-(\d+)$/); if (!m || !chat[+m[1]]) return;
+    const msg = chat[+m[1]]; msg.done = msg.done || {}; msg.done[m[2]] = html; saveChat();
+    el.querySelector('button').disabled = true;
   }
   function bindAct(a, el) {
     const btn = el.querySelector('button'), out = el.querySelector('.r');
@@ -1055,21 +1064,23 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
             out.querySelector('button').onclick = () => { out.textContent = '…'; go(true); };
             return;
           }
-          out.innerHTML = '<b style="color:#0b8043">✓ Reserva creada</b>'; data = null; dayCache = {};
+          out.innerHTML = '<b style="color:#0b8043">✓ Reserva creada</b>'; markDone(el, out.innerHTML); data = null; dayCache = {};
         }).catch(err);
         go(false);
       } else if (a.tipo === 'tarea') {
-        run('addTask', a.titulo, a.notas || '', a.fecha || '').then(() => { out.innerHTML = '<b style="color:#0b8043">✓ Tarea añadida</b>'; }).catch(err);
+        run('addTask', a.titulo, a.notas || '', a.fecha || '').then(() => { out.innerHTML = '<b style="color:#0b8043">✓ Tarea añadida</b>'; markDone(el, out.innerHTML); }).catch(err);
       } else if (a.tipo === 'precio') {
         run('getAirbnbPrice', a.habitacion, a.llegada, a.salida, a.huespedes || 1).then(r => {
           btn.disabled = false;
           out.innerHTML = r.unavailable ? `<span style="color:#b3261e">Airbnb: ${esc(r.unavailable)}</span>` :
             `Precio directo: <b style="color:var(--today);font-size:16px">${eur(r.direct)}</b> (${r.nights} noches · Airbnb ${eur(r.airbnbTotal)})`;
         }).catch(err);
+      } else if (a.tipo === 'renombrar') {
+        run('renameMatch', a.habitacion, a.llegada, a.salida, a.nombre).then(() => { out.innerHTML = '<b style="color:#0b8043">✓ Nombre cambiado</b>'; markDone(el, out.innerHTML); data = null; dayCache = {}; }).catch(err);
       } else if (a.tipo === 'norma') {
         const st = t => { out.textContent = t; };
         (a.modo === 'deshacer' ? aiRun('requestRuleUndo', [], st) : aiRun('requestRuleEdit', [{ seccion: a.seccion, modo: a.modo, buscar: a.buscar, texto: a.texto }], st))
-          .then(t => { out.innerHTML = `<b style="color:#0b8043">${esc(t)}</b>`; }).catch(err);
+          .then(t => { out.innerHTML = `<b style="color:#0b8043">${esc(t)}</b>`; markDone(el, out.innerHTML); }).catch(err);
       } else if (a.tipo === 'respuesta') {
         drafts[a.key] = a.texto; btn.disabled = false; out.textContent = '';
         navPush(); openKey = a.key; showTab('msg');
@@ -1080,9 +1091,16 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
     $('aLog').innerHTML = chat.length ? chat.map((m, i) => {
       if (m.role === 'user') return `<div class="bub u">${esc(m.text)}</div>`;
       const p = splitActions(m.text);
-      return `<div class="bub">${esc(p.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#+\s*/gm, '')}${p.actions.map((a, j) => actHtml(a, i, j)).join('')}</div>`;
+      const many = p.actions.filter(a => a.tipo === 'renombrar' || a.tipo === 'tarea').length > 1;
+      return `<div class="bub">${esc(p.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#+\s*/gm, '')}${p.actions.map((a, j) => actHtml(a, i, j)).join('')}` +
+        (many && !(m.done && Object.keys(m.done).length >= p.actions.length) ? `<button class="doall" data-i="${i}">Hacer todas</button>` : '') + '</div>';
     }).join('') : '<div class="note ainote"><b>Pregunta:</b>\n- ¿Qué habitaciones están libres del 7 al 9 de enero?\n- Crea una reserva en Raymond 1 del 7 al 8 para Marta\n- Apúntame una tarea: comprar sábanas\n- ¿Quién está sin contestar?\n\nNada se hace sin que pulses el botón.</div>';
-    chat.forEach((m, i) => { if (m.role !== 'user') splitActions(m.text).actions.forEach((a, j) => { const el = $(`act-${i}-${j}`); if (el) bindAct(a, el); }); });
+    chat.forEach((m, i) => { if (m.role !== 'user') splitActions(m.text).actions.forEach((a, j) => { const el = $(`act-${i}-${j}`); if (!el) return; bindAct(a, el);
+      if (m.done && m.done[j]) { el.querySelector('.r').innerHTML = m.done[j]; el.querySelector('button').disabled = true; } }); });
+    $('aLog').querySelectorAll('.doall').forEach(b => b.onclick = () => {
+      b.disabled = true;
+      b.parentElement.querySelectorAll('.act > button:not(:disabled)').forEach((x, k) => setTimeout(() => x.click(), k * 400));
+    });
     $('aLog').scrollTop = $('aLog').scrollHeight;
   }
   function askAi() {
@@ -1255,13 +1273,22 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
         else { set('idle'); if (d.error) $('aStatus').textContent = d.error; }
       } else if (d.type === 'albus-mic-level' && state === 'rec') btn.style.setProperty('--lv', d.v);
       else if (d.type === 'albus-mic-audio') {
+        const send = autoSend; autoSend = false;
         set('stt'); $('aStatus').textContent = 'Transcribiendo…';
+        let pend = null;
+        if (send) { // nota de voz enviada: burbuja provisional mientras el PC transcribe
+          pend = document.createElement('div'); pend.className = 'bub u pend'; pend.textContent = 'Nota de voz · transcribiendo…';
+          $('aLog').appendChild(pend); $('aLog').scrollTop = $('aLog').scrollHeight;
+        }
         aiRun('requestStt', [d.b64, d.mime], s => { $('aStatus').textContent = s.replace('La IA está escribiendo…', 'Transcribiendo…'); })
           .then(text => {
-            const box = $('aIn'), cur = box.value.trim();
-            box.value = (cur ? cur + ' ' : '') + text.trim(); fitBox(box); $('aStatus').textContent = text.trim() ? '' : 'No se ha entendido nada.';
+            const box = $('aIn'), cur = box.value.trim(), all = ((cur ? cur + ' ' : '') + text.trim()).trim();
+            if (pend) pend.remove();
+            if (!text.trim()) { $('aStatus').textContent = 'No se ha entendido nada.'; return; }
+            box.value = all; fitBox(box); $('aStatus').textContent = '';
+            if (send) { set('idle'); askAi(); }
           })
-          .catch(e => { if (!pinError(e)) $('aStatus').textContent = e.message || String(e); })
+          .catch(e => { if (pend) pend.remove(); if (!pinError(e)) $('aStatus').textContent = e.message || String(e); })
           .then(() => set('idle'));
       }
     });
@@ -1270,6 +1297,13 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
       else if (state === 'rec') { set('wait'); tell({ type: 'albus-mic', cmd: 'stop' }); }
     };
     x.onclick = () => { if (state === 'rec') { set('idle'); tell({ type: 'albus-mic', cmd: 'cancel' }); } };
+    // Enviar mientras grabas = parar, transcribir y enviar solo (sin pasos de más)
+    let autoSend = false;
+    const go = $('aGo').onclick;
+    $('aGo').onclick = () => {
+      if (state === 'rec') { autoSend = true; set('wait'); tell({ type: 'albus-mic', cmd: 'stop' }); return; }
+      go();
+    };
     tell({ type: 'albus-hello' });
   })();
   function showLock(msg) { $('lockMsg').textContent = msg || ''; $('lock').classList.add('open'); $('pinIn').value = ''; setTimeout(() => $('pinIn').focus(), 50); }
