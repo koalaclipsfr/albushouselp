@@ -502,6 +502,9 @@
   .legend { flex-wrap: nowrap; white-space: nowrap; overflow-x: auto; scrollbar-width: none; gap: 8px; padding: 8px 10px; font-size: 11.5px; justify-content: space-between; }
   .doall { margin-top: 12px; width: 100%; background: var(--accent) !important; color: #fff; border: 0; padding: 11px; border-radius: 999px; }
   .bub.pend { opacity: .7; font-style: italic; }
+  .copybox { margin: 10px 0 4px; background: #FCFAF4; border: 1px solid #e4dccb; border-radius: 14px; padding: 12px 14px; }
+  .copybox .ct { white-space: pre-wrap; }
+  .copyb { margin-top: 10px; background: var(--accent) !important; color: #fff; border: 0; padding: 8px 18px; border-radius: 999px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -1087,16 +1090,31 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
       }
     };
   }
+  // Texto del Asistente: el borrador para copiar (```borrador … ``` o líneas que empiezan por "> ") va en una caja con botón Copiar
+  function fmtAi(t) {
+    const md = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#+\s*/gm, '');
+    const box = x => `<div class="copybox"><div class="ct">${esc(x.trim())}</div><button class="copyb">Copiar</button></div>`;
+    t = t.replace(/(^|\n)((?:>[^\n]*(?:\n|$))+)/g, (all, pre, q) => pre + '```borrador\n' + q.split('\n').map(l => l.replace(/^> ?/, '')).join('\n') + '\n```\n');
+    return t.split(/```(?:borrador|texto)?[ \t]*\n?([\s\S]*?)```/).map((x, k) => k % 2 ? box(x) : md(x.replace(/^\n+|\n+$/g, ''))).join('');
+  }
+  function copyText(t, b) {
+    const ok = () => { b.textContent = '✓ Copiado'; setTimeout(() => b.textContent = 'Copiar', 2000); };
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(ok).catch(() => {
+      const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); ok(); } catch (e) { b.textContent = 'No se ha podido'; } ta.remove();
+    });
+  }
   function renderChat() {
     $('aLog').innerHTML = chat.length ? chat.map((m, i) => {
       if (m.role === 'user') return `<div class="bub u">${esc(m.text)}</div>`;
       const p = splitActions(m.text);
       const many = p.actions.filter(a => a.tipo === 'renombrar' || a.tipo === 'tarea').length > 1;
-      return `<div class="bub">${esc(p.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#+\s*/gm, '')}${p.actions.map((a, j) => actHtml(a, i, j)).join('')}` +
+      return `<div class="bub">${fmtAi(p.text)}${p.actions.map((a, j) => actHtml(a, i, j)).join('')}` +
         (many && !(m.done && Object.keys(m.done).length >= p.actions.length) ? `<button class="doall" data-i="${i}">Hacer todas</button>` : '') + '</div>';
     }).join('') : '<div class="note ainote"><b>Pregunta:</b>\n- ¿Qué habitaciones están libres del 7 al 9 de enero?\n- Crea una reserva en Raymond 1 del 7 al 8 para Marta\n- Apúntame una tarea: comprar sábanas\n- ¿Quién está sin contestar?\n\nNada se hace sin que pulses el botón.</div>';
     chat.forEach((m, i) => { if (m.role !== 'user') splitActions(m.text).actions.forEach((a, j) => { const el = $(`act-${i}-${j}`); if (!el) return; bindAct(a, el);
       if (m.done && m.done[j]) { el.querySelector('.r').innerHTML = m.done[j]; el.querySelector('button').disabled = true; } }); });
+    $('aLog').querySelectorAll('.copyb').forEach(b => b.onclick = () => copyText(b.previousElementSibling.textContent, b));
     $('aLog').querySelectorAll('.doall').forEach(b => b.onclick = () => {
       b.disabled = true;
       b.parentElement.querySelectorAll('.act > button:not(:disabled)').forEach((x, k) => setTimeout(() => x.click(), k * 400));
