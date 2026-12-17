@@ -6,13 +6,13 @@
 <title>AHLP</title>
 <meta name="apple-mobile-web-app-title" content="AHLP">
 <meta name="application-name" content="AHLP">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#F8F4E8">
 <link rel="manifest" href="manifest.webmanifest?v=5">
 <link rel="icon" href="icon-192.png?v=5">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=5">
 <meta name="robots" content="noindex">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #fff; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #F8F4E8; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
   iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
   #install { position: fixed; left: 12px; bottom: 12px; z-index: 5; display: none; font: inherit; font-weight: 600; background: #e8194f; color: #fff;
     border: 0; border-radius: 999px; padding: 10px 18px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
@@ -30,7 +30,9 @@
   addEventListener('message', e => {
     if (!/^https:\/\/[a-z0-9.-]+[.-]script\.googleusercontent\.com$/.test(e.origin)) return;
     const d = e.data || {};
-    if (d.type === 'albus-hello') { e.source.postMessage({ type: 'albus-host', mic: !!(navigator.mediaDevices && window.MediaRecorder) }, e.origin); return; }
+    if (d.type === 'albus-push') { nav.child = e.source; nav.origin = e.origin; history.pushState({ d: ++nav.depth }, ''); return; }
+    if (d.type === 'albus-back-req') { nav.child = e.source; nav.origin = e.origin; if (nav.depth > 1) history.back(); return; }
+    if (d.type === 'albus-hello') { nav.child = e.source; nav.origin = e.origin; e.source.postMessage({ type: 'albus-host', mic: !!(navigator.mediaDevices && window.MediaRecorder) }, e.origin); return; }
     if (d.type === 'albus-mic') { mic.src = e.source; mic.origin = e.origin; if (d.cmd === 'start') micStart(); else micStop(d.cmd === 'stop'); return; }
     if (d.type === 'albus-vibrate') { try { navigator.vibrate(Math.min(60, +d.ms || 18)); } catch (x) {} return; }
     if (d.type === 'albus-pin') { if (d.pin) localStorage.setItem('albusPin', d.pin); else localStorage.removeItem('albusPin'); }
@@ -71,6 +73,18 @@
     }
   }
   function micStop(send) { if (!mic.rec) return micSay({ type: 'albus-mic-state', state: 'idle' }); mic.send = send; mic.rec.stop(); }
+  // Botón atrás del móvil: la app (dentro del marco de Google) avisa de cada pantalla nueva y aquí se apunta en el historial.
+  // Atrás = volver a la pantalla anterior. En la primera pantalla: "Pulsa atrás otra vez para salir".
+  const nav = { child: null, origin: '', depth: 1, armed: 0 };
+  history.replaceState({ d: 0 }, ''); history.pushState({ d: 1 }, '');
+  addEventListener('popstate', e => {
+    const d = (e.state && e.state.d) || 0;
+    const say = m => { try { nav.child && nav.child.postMessage(m, nav.origin); } catch (x) {} };
+    if (d >= 1) { if (d < nav.depth) say({ type: 'albus-back' }); nav.depth = d; return; }
+    if (Date.now() - nav.armed < 2500) { history.back(); return; } // segunda vez: salir
+    nav.armed = Date.now(); nav.depth = 1; history.pushState({ d: 1 }, '');
+    say({ type: 'albus-exit-hint' });
+  });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   let prompt = null;
   const btn = document.getElementById('install');
