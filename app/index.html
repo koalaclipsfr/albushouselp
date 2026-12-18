@@ -446,12 +446,9 @@
 
   /* móvil: cabeceras en una línea limpia */
   @media (max-width: 700px) {
-    header { display: grid; grid-template-columns: auto auto auto 1fr; grid-template-areas: "t t t s" "p h n sp"; gap: 10px 8px; align-items: center; }
-    header h1 { grid-area: t; font-size: 22px; margin: 0; }
-    header #prev { grid-area: p; } header #today { grid-area: h; } header #next { grid-area: n; }
-    header #span { grid-area: sp; justify-self: end; }
-    header #status { grid-area: s; justify-self: end; }
-    header .spacer { display: none; }
+    header { flex-wrap: nowrap; gap: 8px; }
+    header h1 { font-size: 21px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    header #status { font-size: 11px; text-align: right; max-width: 76px; line-height: 1.2; }
   }
   .ptitle h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .compose .crow input { flex: 1 1 90px; min-width: 0; }
@@ -509,9 +506,19 @@
   .tadd input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: 10px 14px; font-size: 16px; background: #fff; }
   .tadd button { border-radius: 999px; padding: 10px 16px; font-weight: 700; background: var(--ink); color: #fff; border: 0; }
   .tadd button:disabled { opacity: .6; }
-  @keyframes inL { from { transform: translateX(-28px); opacity: .3; } to { transform: none; opacity: 1; } }
-  @keyframes inR { from { transform: translateX(28px); opacity: .3; } to { transform: none; opacity: 1; } }
-  #dBody.sr { animation: inL .22s ease-out; } #dBody.sl { animation: inR .22s ease-out; }
+  #pgMsg { position: relative; overflow: hidden; }
+  #mThread { position: absolute; inset: 0; z-index: 5; background: var(--bg); will-change: transform; }
+  #mThread.drag, .page.ovl { box-shadow: -6px 0 24px rgba(0,0,0,.10); }
+  .page.ovl { position: fixed; top: 0; left: 0; right: 0; bottom: var(--navh, 60px); z-index: 30; background: var(--bg); will-change: transform; box-shadow: 6px 0 24px rgba(0,0,0,.12); }
+  #mList { will-change: transform; }
+  #mThread .thead { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px; border-bottom: 1px solid var(--line); flex: none; }
+  #mThread .thead .tn { font-size: 21px; font-weight: 800; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38%; flex: none; }
+  #mThread .thead .ts { flex: 1; min-width: 0; font-size: 12px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #mThread .thead .plat { flex: none; text-decoration: none; font-weight: 700; padding: 6px 11px; font-size: 13px; color: inherit; }
+  #wrap { overscroll-behavior-x: none; }
+  .corner { display: flex; align-items: center; justify-content: center; }
+  .corner select { font-size: 12px; font-weight: 700; padding: 6px 4px; border-radius: 10px; width: calc(100% - 12px); max-width: 120px; background: #fff; }
+  header h1 { cursor: pointer; }
   #doorsBox { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 24px; max-width: 720px; width: 100%; margin: 0 auto; box-sizing: border-box; }
   #doorsBox h3 { font-size: 18px; font-weight: 800; margin: 22px 0 10px; }
   #doorsBox .drow { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 14px !important; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
@@ -534,23 +541,13 @@
 <body>
 <section class="page on" id="pgCal">
 <header>
-  <h1 id="title">Reservas</h1>
   <button class="icon" id="prev" title="Atrás"><svg class="ic" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
-  <button id="today">Hoy</button>
+  <h1 id="title" title="Ir a hoy">Reservas</h1>
   <button class="icon" id="next" title="Adelante"><svg class="ic" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
-  <select id="span" title="Días visibles">
-    <option value="14">2 semanas</option>
-    <option value="31">1 mes</option>
-    <option value="62">2 meses</option>
-    <option value="92" selected>3 meses</option>
-    <option value="183">6 meses</option>
-    <option value="365">12 meses</option>
-  </select>
   <span class="spacer"></span>
   <span id="status"></span>
   <button class="icon" id="reload" title="Actualizar">↻</button>
 </header>
-<div class="legend" id="legend"></div>
 <div id="wrap"><div id="grid"></div></div>
 </section>
 <div id="pinData" data-pin="" hidden></div>
@@ -600,11 +597,10 @@
 </section>
 <div id="ptr"><svg viewBox="0 0 26 26"><g id="ptrG"><circle class="arc" cx="13" cy="13" r="9" stroke-dasharray="0 60" transform="rotate(-90 13 13)"/><path class="head" d="M12.2 -0.6 L17.2 4 L12.2 8.6z"/></g></svg></div>
 <nav id="nav">
-  <button data-t="cal" class="on"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="3"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg><span>Calendario</span></button>
+  <button data-t="cal" class="on"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="3"/><path d="M16 2.5v4M8 2.5v4M3 10h18M12 13.5v5M9.5 16h5"/></svg><span>Calendario</span></button>
   <button data-t="day"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v6M5.6 10.6l1.4 1.4M3 18h2M19 18h2M18.4 10.6 17 12M21 21.5H3M9 6l3-3 3 3M16 18a4 4 0 0 0-8 0"/></svg><span>Recap</span></button>
   <button data-t="msg"><svg class="ic" viewBox="0 0 24 24"><path d="M20 15.5a2.5 2.5 0 0 1-2.5 2.5H8l-4.5 3.5V6A2.5 2.5 0 0 1 6 3.5h11.5A2.5 2.5 0 0 1 20 6z"/></svg><span>Mensajes</span></button>
   <button data-t="door"><svg class="ic" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16.5 6.5l3 3M14 9l2.5 2.5"/></svg><span>Puertas</span></button>
-  <button data-t="pri"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="3"/><path d="M16 2.5v4M8 2.5v4M3 10h18M12 13.5v5M9.5 16h5"/></svg><span>Reservar</span></button>
   <button data-t="ai"><svg class="ic" viewBox="0 0 24 24"><path d="M11 3.5l1.8 4.9 4.9 1.8-4.9 1.8L11 16.9l-1.8-4.9-4.9-1.8 4.9-1.8z"/><path d="M18.5 14.5v5M16 17h5"/></svg><span>Asistente</span></button>
 </nav>
 <div id="sheet"><button class="icon x" id="close"><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button><div id="sheetBody"></div></div>
@@ -625,13 +621,12 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
   const pretty = s => { const d = D(s); return `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()].slice(0, 3)}`; };
 
   let start = add(todayIso(), -2), span = 92, data = null;
-  $('span').value = String(span);
 
   function load() {
     if (!PIN) return showLock('');   // never ask the server without a PIN (wrong tries lock everyone out)
     $('status').textContent = 'Cargando…';
     const from = add(start, -1), to = add(start, span + 1);
-    const ok = res => { res.from = from; res.to = to; data = res; render(); $('status').textContent = 'Actualizado ' + res.updated.slice(11); if (tab === 'day') loadDay(); };
+    const ok = res => { res.from = from; res.to = to; data = res; render(); $('status').textContent = res.updated.slice(11, 16); $('status').title = 'Actualizado ' + res.updated.slice(11); if (tab === 'day') loadDay(); };
     const fail = e => { if (pinError(e)) return; $('grid').innerHTML = `<div class="err">${esc(e && e.message || e)}</div>`; $('status').textContent = ''; };
     if (window.google && google.script && google.script.run) google.script.run.withSuccessHandler(ok).withFailureHandler(fail).getData(PIN, from, to);
     else if (window.PREVIEW) ok(window.PREVIEW(from, to));
@@ -652,9 +647,9 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
     if (extra.length) props.push({ name: 'Otros', color: '#5f6368', rooms: extra });
     const colorOf = {}; props.forEach(p => p.rooms.forEach(r => colorOf[r] = p.color));
 
-    $('legend').innerHTML = '<span><i class="sw booking"></i>Booking sin nombre</span><span><i class="sw block"></i>Bloqueado</span><span><b style="font-size:13px">★</b> Reserva por fuera</span>';
 
-    let h = '<div class="hrow"><div class="corner"></div>';
+    let h = '<div class="hrow"><div class="corner"><select id="span" title="Días visibles">' +
+      [[14, '2 sem'], [31, '1 mes'], [62, '2 mes'], [92, '3 mes'], [183, '6 mes'], [365, '12 mes']].map(([v, l]) => `<option value="${v}"${v === span ? ' selected' : ''}>${l}</option>`).join('') + '</select></div>';
     days.forEach((d, i) => {
       const dt = D(d), we = dt.getUTCDay() === 0 || dt.getUTCDay() === 6;
       const month = (i === 0 || dt.getUTCDate() === 1) ? MONTHS[dt.getUTCMonth()].slice(0, 3) : '';
@@ -897,7 +892,7 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
   function renderMsgs() {
     if (openKey) return renderThread();
     $('mBack').style.display = 'none'; $('mTitle').textContent = 'Mensajes'; $('mStatus').style.display = '';
-    $('mThread').classList.remove('on'); $('mList').style.display = '';
+    $('mThread').classList.remove('on'); $('mList').style.display = ''; $('mThread').style.transform = ''; $('mList').style.transform = '';
     const th = msgs.threads;
     $('mList').innerHTML = (th.length ? th.map(t => {
       const last = t.messages[t.messages.length - 1];
@@ -909,16 +904,14 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
       '<div class="note">Mensajes de huéspedes que llegan al correo de albushouselp (últimos 45 días). Salen tus respuestas enviadas desde esta app; las escritas en Airbnb o Booking no: marca esas conversaciones como contestadas.</div>' +
       (msgs.diag && msgs.diag.pending ? `<div class="note">Faltan ${msgs.diag.pending} correos por leer: pulsa ↻ en un minuto.</div>` : '') +
       (msgs.diag && (!th.length || msgs.diag.errors) ? `<div class="note" id="mDiag">Diagnóstico: ${msgs.diag.listed} correos encontrados, ${msgs.diag.parsed + msgs.diag.cached} leídos, ${msgs.diag.skipped} descartados, ${msgs.diag.errors} errores${msgs.diag.firstError ? ' · ' + esc(msgs.diag.firstError) : ''}</div>` : '');
-    $('mList').querySelectorAll('.th').forEach(el => el.onclick = () => { navPush(); openKey = el.dataset.k; renderThread(); });
+    $('mList').querySelectorAll('.th').forEach(el => el.onclick = () => { navPush(); openKey = el.dataset.k; renderThread(); slideInThread(); });
   }
   function renderThread() {
     const t = msgs.threads.find(x => x.key === openKey);
     if (!t) { openKey = ''; return renderMsgs(); }
-    $('mBack').style.display = ''; $('mTitle').textContent = t.guest || 'Huésped'; $('mStatus').style.display = 'none';
-    $('mList').style.display = 'none'; $('mThread').classList.add('on');
-    $('mThread').innerHTML = `<div class="info">${esc(stay(t))}</div>` +
-      `<div class="answ">${t.answered ? '<span class="st ok">✓ Contestado</span>' : '<span class="st no">Sin contestar</span>'}` +
-      (t.messages[t.messages.length - 1].me ? '' : t.markedAnswered ? '<button id="mUnmark">Quitar marca</button>' : '<button id="mMark">Ya contestado</button>') +
+    $('mThread').classList.add('on');
+    $('mThread').innerHTML = `<div class="thead"><button class="icon" id="tBack" title="Volver"><svg class="ic" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>` +
+      `<b class="tn">${esc(t.guest || 'Huésped')}</b><small class="ts">${esc(t.room || t.listing || '')}${t.checkin && t.checkout ? '<br>' + esc(pretty(t.checkin) + ' → ' + pretty(t.checkout)) : ''}</small>` +
       `<a class="ptag ${t.platform} plat" href="${esc(t.link)}" target="_blank" rel="noopener" title="Abrir la conversación en ${t.platform === 'airbnb' ? 'Airbnb' : 'Booking'}">${t.platform === 'airbnb' ? 'Airbnb' : 'Booking'} ↗</a></div>` +
       '<div class="tscroll" id="mScroll"><div class="bubbles">' + t.messages.map(m => `<div class="bub${m.me ? ' me' : ''}">${esc(m.text)}` +
         (m.orig ? `<details><summary>Traducido del ${esc(m.langName)} · ver original</summary>${esc(m.orig)}</details>` : '') +
@@ -929,6 +922,7 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
         `<div class="crow"><input id="cHint" placeholder="Instrucciones IA"><button id="cDraft" title="Borrador IA"><svg class="ic" viewBox="0 0 24 24"><path d="M11 3.5l1.8 4.9 4.9 1.8-4.9 1.8L11 16.9l-1.8-4.9-4.9-1.8 4.9-1.8z"/><path d="M18.5 14.5v5M16 17h5"/></svg>Borrador</button><button id="cSend" class="btn-send">Enviar</button></div></div>`
        : '<div class="note">Esta conversación no tiene dirección de respuesta por correo: contesta en la plataforma.</div>');
     const sc = $('mScroll'); sc.scrollTop = sc.scrollHeight;
+    $('tBack').onclick = () => closeThread(0);
     const mark = on => run('setAnswered', openKey, on, t.messages.filter(x => !x.me).pop().date)
       .then(() => { t.answered = on; t.markedAnswered = on; renderThread(); }).catch(e => { if (!pinError(e)) alert(e.message || e); });
     if ($('mMark')) $('mMark').onclick = () => mark(true);
@@ -1217,7 +1211,7 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
   }
   function showTab(t) {
     tab = t;
-    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === (t === 'pri' ? 'cal' : t)));
     ['cal', 'day', 'msg', 'door', 'pri', 'ai'].forEach(x => $('pg' + x.charAt(0).toUpperCase() + x.slice(1)).classList.toggle('on', x === t));
     if ($('sheet').classList.contains('open')) { $('sheet').classList.remove('open'); if (sheetPushed && !restoring) { sheetPushed = false; } }
     if (t === 'day') { loadDay(); loadTasks(); }
@@ -1230,33 +1224,120 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
   }
   document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
     if (b.dataset.t === 'msg' && tab === 'msg' && openKey) { $('mBack').onclick(); return; }  // tocar Mensajes dentro de una conversación = volver a la lista
+    if (b.dataset.t === 'cal' && tab === 'cal') { openPri(); return; }   // tocar Calendario estando en él = abrir Reservar
     if (b.dataset.t === tab) return;
     navPush(); if (b.dataset.t === 'msg') openKey = ''; showTab(b.dataset.t);
   });
 
   $('doorReload').onclick = () => loadDoors();
 
-  // ---- deslizar dentro de una pestaña (nunca cambia de pestaña): Recap = día anterior/siguiente; chat = volver a la lista ----
-  (function () {
-    let sx = 0, sy = 0, st = 0, on = false;
-    document.addEventListener('touchstart', e => {
-      on = false;
-      if (e.touches.length !== 1 || document.body.classList.contains('typing') || $('sheet').classList.contains('open')) return;
-      if (!(tab === 'day' || (tab === 'msg' && openKey))) return;
-      if (e.target.closest('input, textarea, select, .compose, #nav')) return;
-      sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); on = true;
+  // ---- gestos que siguen al dedo (nunca cambian de pestaña de abajo) ----
+  const W = () => document.documentElement.clientWidth;
+  const EASE = 'cubic-bezier(.22,.8,.24,1)';
+  function slideTo(el, x, ms, cb) {
+    el.style.transition = `transform ${ms}ms ${EASE}`; el.style.transform = x ? `translateX(${x}px)` : 'translateX(0)';
+    let done = false; const fin = () => { if (done) return; done = true; el.style.transition = ''; cb && cb(); };
+    el.addEventListener('transitionend', fin, { once: true }); setTimeout(fin, ms + 80);
+  }
+  const msFor = (dist, vel) => Math.max(140, Math.min(300, Math.abs(dist) / Math.max(Math.abs(vel), 1.4)));
+  function hSwipe(zone, o) {
+    let x0 = 0, y0 = 0, dx = 0, st = 0, lx = 0, lt = 0, vel = 0;
+    zone.addEventListener('touchstart', e => {
+      st = 0;
+      if (e.touches.length !== 1 || document.body.classList.contains('typing') || $('sheet').classList.contains('open') || !o.can(e)) return;
+      x0 = lx = e.touches[0].clientX; y0 = e.touches[0].clientY; lt = e.timeStamp; vel = 0; dx = 0; st = 1;
     }, { passive: true });
-    document.addEventListener('touchend', e => {
-      if (!on) return; on = false;
-      if (window.PULLING) return;
-      const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-      if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - st > 800) return;
-      if (tab === 'day') {
-        const el = $('dBody'); el.classList.remove('sl', 'sr'); void el.offsetWidth; el.classList.add(dx > 0 ? 'sr' : 'sl');
-        dayIso = add(dayIso, dx > 0 ? -1 : 1); loadDay();
-      } else if (tab === 'msg' && openKey && dx > 0) $('mBack').onclick();
-    }, { passive: true });
-  })();
+    zone.addEventListener('touchmove', e => {
+      if (st < 1) return;
+      const x = e.touches[0].clientX, y = e.touches[0].clientY;
+      if (st === 1) {
+        const ax = Math.abs(x - x0), ay = Math.abs(y - y0);
+        if (ax < 9 && ay < 9) return;
+        if (ay > ax * 0.75 || window.PULLING || !o.dir(x - x0)) { st = -1; return; }
+        st = 2; x0 = x - Math.sign(x - x0); o.start();
+      }
+      if (e.cancelable) e.preventDefault();
+      dx = x - x0;
+      const dt = e.timeStamp - lt; if (dt > 0) vel = 0.6 * vel + 0.4 * ((x - lx) / dt); lx = x; lt = e.timeStamp;
+      o.move(dx);
+    }, { passive: false });
+    const fin = cancel => { if (st === 2) { const go = !cancel && o.dir(dx) && (Math.abs(dx) > W() * 0.4 || (Math.abs(vel) > 0.45 && Math.sign(vel) === Math.sign(dx))); o.end(go, dx, vel); } st = 0; };
+    zone.addEventListener('touchend', () => fin(false)); zone.addEventListener('touchcancel', () => fin(true));
+  }
+  const noDrag = e => e.target.closest('input, textarea, select, .compose, details, .copybox');
+
+  // chat: deslizar a la derecha para volver a la lista (como Telegram)
+  function slideInThread() {
+    const th = $('mThread'), li = $('mList'), w = W();
+    th.style.transition = 'none'; th.style.transform = `translateX(${w}px)`; void th.offsetWidth;
+    slideTo(th, 0, 260); li.style.transition = `transform 260ms ${EASE}`; li.style.transform = `translateX(${-w * 0.25}px)`;
+  }
+  function closeThread(vel, from) {
+    const th = $('mThread'), li = $('mList'), w = W();
+    const ms = msFor(w - (from || 0), vel || 0);
+    li.style.transition = `transform ${ms}ms ${EASE}`; li.style.transform = 'translateX(0)';
+    slideTo(th, w, ms, () => { li.style.transition = ''; $('mBack').onclick(); th.style.transform = ''; li.style.transform = ''; });
+  }
+  hSwipe($('mThread'), {
+    can: e => tab === 'msg' && openKey && !noDrag(e),
+    dir: dx => dx > 0,
+    start: () => { $('mThread').style.transition = ''; $('mList').style.transition = ''; $('mThread').classList.add('drag'); },
+    move: dx => { const w = W(), x = Math.max(0, dx); $('mThread').style.transform = `translateX(${x}px)`; $('mList').style.transform = `translateX(${-0.25 * (w - x)}px)`; },
+    end: (go, dx, vel) => { $('mThread').classList.remove('drag');
+      if (go) return closeThread(vel, dx);
+      const ms = msFor(dx, vel); slideTo($('mThread'), 0, ms);
+      $('mList').style.transition = `transform ${ms}ms ${EASE}`; $('mList').style.transform = `translateX(${-W() * 0.25}px)`; }
+  });
+
+  // Recap: deslizar = día anterior / siguiente
+  hSwipe($('dBody'), {
+    can: e => tab === 'day' && !noDrag(e),
+    dir: dx => dx !== 0,
+    start: () => { $('dBody').style.transition = ''; },
+    move: dx => { $('dBody').style.transform = `translateX(${dx}px)`; },
+    end: (go, dx, vel) => {
+      const el = $('dBody'), w = W(), sg = Math.sign(dx);
+      if (!go) return slideTo(el, 0, msFor(dx, vel));
+      slideTo(el, sg * w, msFor(w - Math.abs(dx), vel), () => {
+        dayIso = add(dayIso, sg > 0 ? -1 : 1); loadDay(); el.scrollTop = 0;
+        el.style.transition = 'none'; el.style.transform = `translateX(${-sg * w * 0.6}px)`; void el.offsetWidth;
+        slideTo(el, 0, 220);
+      });
+    }
+  });
+
+  // Calendario ⇄ Reservar: Reservar está a la izquierda del calendario
+  const pri = $('pgPri');
+  function setNavH() { document.documentElement.style.setProperty('--navh', $('nav').offsetHeight + 'px'); }
+  function openPri(vel, from) {
+    setNavH(); loadPriceRooms();
+    if (!pri.classList.contains('ovl')) { pri.classList.add('on', 'ovl'); pri.style.transition = 'none'; pri.style.transform = `translateX(${-W()}px)`; void pri.offsetWidth; }
+    slideTo(pri, 0, msFor(W() - (from || 0), vel || 0), () => { pri.classList.remove('ovl'); pri.style.transform = ''; navPush(); showTab('pri'); });
+  }
+  hSwipe($('wrap'), {
+    can: e => tab === 'cal' && $('wrap').scrollLeft <= 1 && !noDrag(e),
+    dir: dx => dx > 0,
+    start: () => { setNavH(); pri.classList.add('on', 'ovl'); pri.style.transition = ''; pri.style.transform = `translateX(${-W()}px)`; },
+    move: dx => { pri.style.transform = `translateX(${Math.min(0, dx - W())}px)`; },
+    end: (go, dx, vel) => {
+      if (go) return openPri(vel, dx);
+      slideTo(pri, -W(), msFor(W() - dx, vel), () => { pri.classList.remove('on', 'ovl'); pri.style.transform = ''; });
+    }
+  });
+  hSwipe(pri, {
+    can: e => tab === 'pri' && !noDrag(e),
+    dir: dx => dx < 0,
+    start: () => { setNavH(); $('pgCal').classList.add('on'); pri.classList.add('ovl'); pri.style.transition = ''; },
+    move: dx => { pri.style.transform = `translateX(${Math.min(0, dx)}px)`; },
+    end: (go, dx, vel) => {
+      if (!go) return slideTo(pri, 0, msFor(dx, vel), () => { pri.classList.remove('ovl'); $('pgCal').classList.remove('on'); pri.style.transform = ''; });
+      slideTo(pri, -W(), msFor(W() + dx, vel), () => {
+        pri.classList.remove('ovl', 'on'); pri.style.transform = '';
+        const top = navStack[navStack.length - 1];
+        if (top && top.tab === 'cal') goBack(); else { navPush(); showTab('cal'); }
+      });
+    }
+  });
 
   // ---- botón atrás del móvil: vuelve a la pantalla anterior (el historial lo lleva el lanzador AHLP) ----
   let hasHost = false, restoring = false, sheetPushed = false;
@@ -1365,8 +1446,8 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
   $('close').onclick = closeSheet;
   $('prev').onclick = () => { start = add(start, -Math.max(7, Math.round(span / 2))); load(); };
   $('next').onclick = () => { start = add(start, Math.max(7, Math.round(span / 2))); load(); };
-  $('today').onclick = () => { start = add(todayIso(), -2); load(); };
-  $('span').onchange = e => { span = +e.target.value; load(); };
+  $('title').onclick = () => { start = add(todayIso(), -2); load(); };
+  $('grid').addEventListener('change', e => { if (e.target.id === 'span') { span = +e.target.value; load(); } });
   $('reload').onclick = () => { dayCache = {}; load(); };
   window.addEventListener('resize', () => data && render());
   setInterval(load, 5 * 60 * 1000);
