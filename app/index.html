@@ -505,6 +505,23 @@
   .copybox { margin: 10px 0 4px; background: #FCFAF4; border: 1px solid #e4dccb; border-radius: 14px; padding: 12px 14px; }
   .copybox .ct { white-space: pre-wrap; }
   .copyb { margin-top: 10px; background: var(--accent) !important; color: #fff; border: 0; padding: 8px 18px; border-radius: 999px; font-weight: 600; }
+  .tadd { display: flex; gap: 8px; margin: 0 0 8px; }
+  .tadd input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: 10px 14px; font-size: 16px; background: #fff; }
+  .tadd button { border-radius: 999px; padding: 10px 16px; font-weight: 700; background: var(--ink); color: #fff; border: 0; }
+  .tadd button:disabled { opacity: .6; }
+  @keyframes inL { from { transform: translateX(-28px); opacity: .3; } to { transform: none; opacity: 1; } }
+  @keyframes inR { from { transform: translateX(28px); opacity: .3; } to { transform: none; opacity: 1; } }
+  #dBody.sr { animation: inL .22s ease-out; } #dBody.sl { animation: inR .22s ease-out; }
+  #doorsBox { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 24px; max-width: 720px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+  #doorsBox h3 { font-size: 18px; font-weight: 800; margin: 22px 0 10px; }
+  #doorsBox .drow { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 14px !important; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  #doorsBox .drow small { display: block; margin-top: 2px; }
+  #doorsBox .dbtn[data-id] { min-width: 96px; padding: 12px 18px; font-size: 16px; }
+  #doorsBox .note { color: var(--muted); font-size: 13px; margin: 14px 2px; }
+  #mThread .answ { flex-wrap: wrap; }
+  #mThread .info { border-bottom: 0; padding-bottom: 2px; }
+  #mThread .answ .plat { text-decoration: none; color: inherit; font-weight: 700; white-space: nowrap; margin-left: auto; padding: 6px 12px; font-size: 13px; }
+  #doorsBox .drow small.on { color: #0b8043; }
   #doorsBox .drow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
   #doorsBox .drow b { display: block; font-size: 16px; } #doorsBox .drow small { color: var(--muted); font-size: 13px; }
   .dbtn { background: var(--accent); color: #fff; border: 0; border-radius: 999px; padding: 10px 20px; font-weight: 700; min-width: 96px; }
@@ -547,12 +564,16 @@
     <button class="icon" id="dNext" title="Día siguiente"><svg class="ic" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
     <button class="icon" id="dReload" title="Actualizar">↻</button>
   </div>
-  <div id="dBody"><div id="dList"></div><div id="tasks"></div><div id="doorsBox"></div></div>
+  <div id="dBody"><div id="dList"></div><div id="tasks"></div></div>
 </div></section>
 <section class="page" id="pgMsg">
   <div class="ptitle"><button class="icon" id="mBack" title="Volver" style="display:none"><svg class="ic" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><h1 id="mTitle">Mensajes</h1><span id="mStatus" style="font-size:12px;color:var(--muted)"></span><button class="icon" id="mReload" title="Actualizar">↻</button></div>
   <div id="mList"></div>
   <div id="mThread"></div>
+</section>
+<section class="page" id="pgDoor">
+  <div class="ptitle"><h1>Puertas</h1><button class="icon" id="doorReload" title="Actualizar">↻</button></div>
+  <div id="doorsBox"></div>
 </section>
 <section class="page" id="pgPri">
   <div class="ptitle"><h1>Reservar</h1></div>
@@ -580,8 +601,9 @@
 <div id="ptr"><svg viewBox="0 0 26 26"><g id="ptrG"><circle class="arc" cx="13" cy="13" r="9" stroke-dasharray="0 60" transform="rotate(-90 13 13)"/><path class="head" d="M12.2 -0.6 L17.2 4 L12.2 8.6z"/></g></svg></div>
 <nav id="nav">
   <button data-t="cal" class="on"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="3"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg><span>Calendario</span></button>
-  <button data-t="day"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v6M5.6 10.6l1.4 1.4M3 18h2M19 18h2M18.4 10.6 17 12M21 21.5H3M9 6l3-3 3 3M16 18a4 4 0 0 0-8 0"/></svg><span>Mañana</span></button>
+  <button data-t="day"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v6M5.6 10.6l1.4 1.4M3 18h2M19 18h2M18.4 10.6 17 12M21 21.5H3M9 6l3-3 3 3M16 18a4 4 0 0 0-8 0"/></svg><span>Recap</span></button>
   <button data-t="msg"><svg class="ic" viewBox="0 0 24 24"><path d="M20 15.5a2.5 2.5 0 0 1-2.5 2.5H8l-4.5 3.5V6A2.5 2.5 0 0 1 6 3.5h11.5A2.5 2.5 0 0 1 20 6z"/></svg><span>Mensajes</span></button>
+  <button data-t="door"><svg class="ic" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16.5 6.5l3 3M14 9l2.5 2.5"/></svg><span>Puertas</span></button>
   <button data-t="pri"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="3"/><path d="M16 2.5v4M8 2.5v4M3 10h18M12 13.5v5M9.5 16h5"/></svg><span>Reservar</span></button>
   <button data-t="ai"><svg class="ic" viewBox="0 0 24 24"><path d="M11 3.5l1.8 4.9 4.9 1.8-4.9 1.8L11 16.9l-1.8-4.9-4.9-1.8 4.9-1.8z"/><path d="M18.5 14.5v5M16 17h5"/></svg><span>Asistente</span></button>
 </nav>
@@ -791,10 +813,21 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
   }
   function renderTasks() {
     const t = tasks.tasks || [];
+    const typed = $('tNew') ? $('tNew').value : '';
     $('tasks').innerHTML = `<h3>Tareas pendientes<span class="n">${t.length}</span></h3>` +
+      `<div class="tadd"><input id="tNew" placeholder="Nueva tarea…" enterkeyhint="done" autocomplete="off"><button id="tAdd">Añadir</button></div>` +
       (tasks.missing ? '<div class="none">No se encuentra la lista «AlbusHouse».</div>' :
        t.length ? t.map((x, i) => `<div class="tk" data-i="${i}"><button class="chk" aria-label="Marcar como hecha"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></button>` +
          `<div class="tx"><b>${esc(x.title)}</b>${x.notes ? `<div>${esc(x.notes)}</div>` : ''}</div></div>`).join('') : '<div class="none">Nada pendiente.</div>');
+    $('tNew').value = typed;
+    const addNew = () => {
+      const title = $('tNew').value.trim(); if (!title) { $('tNew').focus(); return; }
+      $('tAdd').disabled = true; $('tAdd').textContent = 'Añadiendo…';
+      run('addTask', title, '', '').then(() => { $('tNew').value = ''; tasks = null; loadTasks(); toast('Tarea añadida'); })
+        .catch(e => { $('tAdd').disabled = false; $('tAdd').textContent = 'Añadir'; if (!pinError(e)) toast(e.message || String(e)); });
+    };
+    $('tAdd').onclick = addNew;
+    $('tNew').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addNew(); } };
     $('tasks').querySelectorAll('.tk').forEach(el => el.querySelector('.chk').onclick = () => {
       const task = t[+el.dataset.i];
       if (!task || el.classList.contains('done')) return;
@@ -883,11 +916,11 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
     if (!t) { openKey = ''; return renderMsgs(); }
     $('mBack').style.display = ''; $('mTitle').textContent = t.guest || 'Huésped'; $('mStatus').style.display = 'none';
     $('mList').style.display = 'none'; $('mThread').classList.add('on');
-    $('mThread').innerHTML = `<div class="tscroll" id="mScroll"><div class="info"><span class="ptag ${t.platform}">${t.platform === 'airbnb' ? 'Airbnb' : 'Booking'}</span> ${esc(stay(t))}` +
-      `<br><a href="${esc(t.link)}" target="_blank" rel="noopener">Abrir la conversación en ${t.platform === 'airbnb' ? 'Airbnb' : 'Booking'} ↗</a></div>` +
+    $('mThread').innerHTML = `<div class="info">${esc(stay(t))}</div>` +
       `<div class="answ">${t.answered ? '<span class="st ok">✓ Contestado</span>' : '<span class="st no">Sin contestar</span>'}` +
-      (t.messages[t.messages.length - 1].me ? '' : t.markedAnswered ? '<button id="mUnmark">Quitar marca</button>' : '<button id="mMark">Ya contestado en la plataforma</button>') + '</div>' +
-      '<div class="bubbles">' + t.messages.map(m => `<div class="bub${m.me ? ' me' : ''}">${esc(m.text)}` +
+      (t.messages[t.messages.length - 1].me ? '' : t.markedAnswered ? '<button id="mUnmark">Quitar marca</button>' : '<button id="mMark">Ya contestado</button>') +
+      `<a class="ptag ${t.platform} plat" href="${esc(t.link)}" target="_blank" rel="noopener" title="Abrir la conversación en ${t.platform === 'airbnb' ? 'Airbnb' : 'Booking'}">${t.platform === 'airbnb' ? 'Airbnb' : 'Booking'} ↗</a></div>` +
+      '<div class="tscroll" id="mScroll"><div class="bubbles">' + t.messages.map(m => `<div class="bub${m.me ? ' me' : ''}">${esc(m.text)}` +
         (m.orig ? `<details><summary>Traducido del ${esc(m.langName)} · ver original</summary>${esc(m.orig)}</details>` : '') +
         `<small>${m.me ? 'Tú · ' : ''}${esc(when(m.date))}</small></div>`).join('') + '</div></div>' +
       (t.canReply ? `<div class="compose"><textarea id="cText" rows="1" placeholder="Mensaje">${esc(drafts[t.key] || '')}</textarea>` +
@@ -1157,16 +1190,18 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
   // ---- Puertas (eWeLink): abrir desde la app; Doors.gs ----
   function loadDoors() {
     const box = $('doorsBox'); if (!PIN) return;
-    if (!box.innerHTML) box.innerHTML = '<h3>Puertas</h3><div class="none">Cargando…</div>';
+    if (!box.innerHTML) box.innerHTML = '<div class="none">Cargando…</div>';
     run('doorList').then(r => {
       const log = (r.log || []).map(l => `<div class="dlog">${new Date(l.t).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${esc(l.door)} · ${esc(l.who)}</div>`).join('');
       let body;
       if (!r.setup) body = '<div class="none">Falta configurar eWeLink (APPID). Pídeselo a Claude.</div>';
       else if (!r.connected) body = (r.error ? `<div class="err" style="padding:4px 0">${esc(r.error)}</div>` : '<div class="none">eWeLink no está conectado.</div>') +
         '<button class="dbtn" id="ewlConnect">Conectar eWeLink</button>';
-      else body = r.doors.map(d => `<div class="drow"><div><b>${esc(d.name)}</b><small>${!d.found ? 'no está en la cuenta' : d.online ? 'conectada' : 'desconectada'}</small></div>` +
-        `<button class="dbtn" data-id="${d.id}" ${d.online ? '' : 'disabled'}>Abrir</button></div>`).join('');
-      box.innerHTML = '<h3>Puertas</h3>' + body + (log ? '<div class="dlogh">Últimas aperturas</div>' + log : '');
+      else { let last = ''; body = r.doors.map(d => (d.property && d.property !== last ? `<h3>${esc(last = d.property)}</h3>` : '') +
+        `<div class="drow"><div><b>${esc(d.name.replace(' ' + (d.property || '~'), ''))}</b><small class="${d.online ? 'on' : ''}">${!d.found ? 'no está en la cuenta' : d.online ? '● conectada' : 'desconectada'}</small></div>` +
+        `<button class="dbtn" data-id="${d.id}" ${d.online ? '' : 'disabled'}>Abrir</button></div>`).join('') +
+        '<div class="note">Pulsa Abrir y luego otra vez para confirmar. El enlace para cada huésped está en su reserva (Calendario → la reserva → Copiar enlace de puertas).</div>'; }
+      box.innerHTML = body + (log ? '<h3>Últimas aperturas</h3>' + log : '');
       if ($('ewlConnect')) $('ewlConnect').onclick = () => run('doorLoginUrl').then(u => { location.href = u; }).catch(e => toast(e.message || String(e)));
       box.querySelectorAll('.drow .dbtn').forEach(b => {
         let armed = 0;
@@ -1178,14 +1213,15 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
             .catch(e => { if (pinError(e)) return; b.disabled = false; b.textContent = 'Abrir'; toast(e.message || String(e)); });
         };
       });
-    }).catch(e => { if (!pinError(e)) box.innerHTML = `<h3>Puertas</h3><div class="err">${esc(e.message || e)}</div>`; });
+    }).catch(e => { if (!pinError(e)) box.innerHTML = `<div class="err">${esc(e.message || e)}</div>`; });
   }
   function showTab(t) {
     tab = t;
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-    ['cal', 'day', 'msg', 'pri', 'ai'].forEach(x => $('pg' + x.charAt(0).toUpperCase() + x.slice(1)).classList.toggle('on', x === t));
+    ['cal', 'day', 'msg', 'door', 'pri', 'ai'].forEach(x => $('pg' + x.charAt(0).toUpperCase() + x.slice(1)).classList.toggle('on', x === t));
     if ($('sheet').classList.contains('open')) { $('sheet').classList.remove('open'); if (sheetPushed && !restoring) { sheetPushed = false; } }
-    if (t === 'day') { loadDay(); loadTasks(); loadDoors(); }
+    if (t === 'day') { loadDay(); loadTasks(); }
+    if (t === 'door') loadDoors();
     if (t === 'msg') loadMsgs(false);
     if (t === 'pri') loadPriceRooms();
     if (t === 'ai') renderChat();
@@ -1197,6 +1233,30 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
     if (b.dataset.t === tab) return;
     navPush(); if (b.dataset.t === 'msg') openKey = ''; showTab(b.dataset.t);
   });
+
+  $('doorReload').onclick = () => loadDoors();
+
+  // ---- deslizar dentro de una pestaña (nunca cambia de pestaña): Recap = día anterior/siguiente; chat = volver a la lista ----
+  (function () {
+    let sx = 0, sy = 0, st = 0, on = false;
+    document.addEventListener('touchstart', e => {
+      on = false;
+      if (e.touches.length !== 1 || document.body.classList.contains('typing') || $('sheet').classList.contains('open')) return;
+      if (!(tab === 'day' || (tab === 'msg' && openKey))) return;
+      if (e.target.closest('input, textarea, select, .compose, #nav')) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); on = true;
+    }, { passive: true });
+    document.addEventListener('touchend', e => {
+      if (!on) return; on = false;
+      if (window.PULLING) return;
+      const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - st > 800) return;
+      if (tab === 'day') {
+        const el = $('dBody'); el.classList.remove('sl', 'sr'); void el.offsetWidth; el.classList.add(dx > 0 ? 'sr' : 'sl');
+        dayIso = add(dayIso, dx > 0 ? -1 : 1); loadDay();
+      } else if (tab === 'msg' && openKey && dx > 0) $('mBack').onclick();
+    }, { passive: true });
+  })();
 
   // ---- botón atrás del móvil: vuelve a la pantalla anterior (el historial lo lleva el lanzador AHLP) ----
   let hasHost = false, restoring = false, sheetPushed = false;
@@ -1226,7 +1286,8 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
     if (!PIN) return;
     dayCache = {}; data = null; tasks = null; pRooms = null;
     load();
-    if (tab === 'day') { loadDay(); loadTasks(); loadDoors(); }
+    if (tab === 'day') { loadDay(); loadTasks(); }
+    if (tab === 'door') loadDoors();
     if (tab === 'pri') loadPriceRooms();
     if (msgs || tab === 'msg') loadMsgs(true);
   }
