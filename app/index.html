@@ -249,7 +249,7 @@
   .btn-main { background: var(--ink); color: #fff; border: 0; font-weight: 700; }
   .btn-send { background: #0b8043; color: #fff; border: 0; font-weight: 700; }
   .btn-send.sure { background: #b3261e; }
-  html, body { overscroll-behavior-y: none; }
+  html, body { overscroll-behavior: none; }
   #ptr { position: fixed; left: 50%; top: 0; z-index: 60; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; background: #fff;
     box-shadow: 0 2px 8px rgba(0,0,0,.22); display: grid; place-items: center; transform: translateY(-60px); opacity: 0; pointer-events: none; }
   #ptr svg { width: 26px; height: 26px; overflow: visible; }
@@ -508,9 +508,10 @@
   .tadd button:disabled { opacity: .6; }
   #pgMsg { position: relative; overflow: hidden; }
   #mThread { position: absolute; inset: 0; z-index: 5; background: var(--bg); will-change: transform; }
-  #mThread.drag, .page.ovl { box-shadow: -6px 0 24px rgba(0,0,0,.10); }
+  #mThread, .page.ovl { box-shadow: -6px 0 24px rgba(0,0,0,.10); }
   .page.ovl { position: fixed; top: 0; left: 0; right: 0; bottom: var(--navh, 60px); z-index: 30; background: var(--bg); will-change: transform; box-shadow: 6px 0 24px rgba(0,0,0,.12); }
-  #mList { will-change: transform; }
+  #mList, #pgMsg .ptitle { will-change: transform; }
+  #mThread, #mThread .tscroll, #mThread .thead, #mThread .compose, #dBody { touch-action: pan-y; }
   #mThread .thead { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px; border-bottom: 1px solid var(--line); flex: none; }
   #mThread .thead .tn { font-size: 21px; font-weight: 800; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38%; flex: none; }
   #mThread .thead .ts { flex: 1; min-width: 0; font-size: 12px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -889,10 +890,13 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
   function stay(t) {
     return [t.room || t.listing, t.checkin && t.checkout ? pretty(t.checkin) + ' → ' + pretty(t.checkout) : ''].filter(Boolean).join(' · ');
   }
+  let msgBusy = '', msgLate = false, shownKey = '';   // msgBusy: el chat se está moviendo (in / drag / out); no se redibuja hasta que pare
   function renderMsgs() {
-    if (openKey) return renderThread();
-    $('mBack').style.display = 'none'; $('mTitle').textContent = 'Mensajes'; $('mStatus').style.display = '';
-    $('mThread').classList.remove('on'); $('mList').style.display = ''; $('mThread').style.transform = ''; $('mList').style.transform = '';
+    if (msgBusy) { msgLate = true; return; }
+    renderList();
+    if (openKey) renderThread(); else $('mThread').classList.remove('on');
+  }
+  function renderList() {
     const th = msgs.threads;
     $('mList').innerHTML = (th.length ? th.map(t => {
       const last = t.messages[t.messages.length - 1];
@@ -909,9 +913,11 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
   function renderThread() {
     const t = msgs.threads.find(x => x.key === openKey);
     if (!t) { openKey = ''; return renderMsgs(); }
+    const old = $('mScroll'), keep = old && shownKey === t.key && $('mThread').classList.contains('on') && old.scrollHeight - old.scrollTop - old.clientHeight > 40 ? old.scrollTop : -1;
+    shownKey = t.key;
     $('mThread').classList.add('on');
     $('mThread').innerHTML = `<div class="thead"><button class="icon" id="tBack" title="Volver"><svg class="ic" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>` +
-      `<b class="tn">${esc(t.guest || 'Huésped')}</b><small class="ts">${esc(t.room || t.listing || '')}${t.checkin && t.checkout ? '<br>' + esc(pretty(t.checkin) + ' → ' + pretty(t.checkout)) : ''}</small>` +
+      `<b class="tn">${esc(t.guest || 'Huésped')}</b><small class="ts">${esc(t.room || t.listing || '')}${t.checkin && t.checkout ? '<br>' + esc((pretty(t.checkin) + ' → ' + pretty(t.checkout)).replace(/(lun|mar|mié|jue|vie|sáb|dom)\. /g, '')) : ''}</small>` +
       `<a class="ptag ${t.platform} plat" href="${esc(t.link)}" target="_blank" rel="noopener" title="Abrir la conversación en ${t.platform === 'airbnb' ? 'Airbnb' : 'Booking'}">${t.platform === 'airbnb' ? 'Airbnb' : 'Booking'} ↗</a></div>` +
       '<div class="tscroll" id="mScroll"><div class="bubbles">' + t.messages.map(m => `<div class="bub${m.me ? ' me' : ''}">${esc(m.text)}` +
         (m.orig ? `<details><summary>Traducido del ${esc(m.langName)} · ver original</summary>${esc(m.orig)}</details>` : '') +
@@ -921,8 +927,8 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
         `<div class="cmsg" id="cMsg"></div>` +
         `<div class="crow"><input id="cHint" placeholder="Instrucciones IA"><button id="cDraft" title="Borrador IA"><svg class="ic" viewBox="0 0 24 24"><path d="M11 3.5l1.8 4.9 4.9 1.8-4.9 1.8L11 16.9l-1.8-4.9-4.9-1.8 4.9-1.8z"/><path d="M18.5 14.5v5M16 17h5"/></svg>Borrador</button><button id="cSend" class="btn-send">Enviar</button></div></div>`
        : '<div class="note">Esta conversación no tiene dirección de respuesta por correo: contesta en la plataforma.</div>');
-    const sc = $('mScroll'); sc.scrollTop = sc.scrollHeight;
-    $('tBack').onclick = () => closeThread(0);
+    const sc = $('mScroll'); sc.scrollTop = keep >= 0 ? keep : sc.scrollHeight;   // al actualizarse no pierde por dónde ibas leyendo
+    $('tBack').onclick = () => closeThread();
     const mark = on => run('setAnswered', openKey, on, t.messages.filter(x => !x.me).pop().date)
       .then(() => { t.answered = on; t.markedAnswered = on; renderThread(); }).catch(e => { if (!pinError(e)) alert(e.message || e); });
     if ($('mMark')) $('mMark').onclick = () => mark(true);
@@ -952,7 +958,8 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
         t.messages.push({ id: r.id, date: r.date, text: text, me: true });
         t.answered = true; t.markedAnswered = false; t.last = r.date;
         delete drafts[t.key]; delete draftTasks[t.key];
-        renderThread(); $('cMsg') && ($('cMsg').textContent = '✓ Enviado por ' + (t.platform === 'airbnb' ? 'Airbnb' : 'Booking') + '.');
+        if (openKey === t.key) shownKey = '';   // baja hasta el mensaje recién enviado
+        renderMsgs(); if (openKey === t.key && $('cMsg')) { $('cMsg').textContent = '✓ Enviado por ' + (t.platform === 'airbnb' ? 'Airbnb' : 'Booking') + '.'; $('mScroll').scrollTop = $('mScroll').scrollHeight; }
       }).catch(e => { $('cSend').disabled = false; resetSend(); if (!pinError(e)) $('cMsg').textContent = e.message || String(e); });
     };
   }
@@ -992,11 +999,7 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
       run('addTask', title, notes || '', '').then(() => { b.textContent = '✓ Añadida'; }).catch(e => { b.disabled = false; b.textContent = 'Añadir tarea'; if (!pinError(e)) alert(e.message || e); });
     });
   }
-  $('mBack').onclick = () => {
-    const top = navStack[navStack.length - 1];
-    if (top && top.tab === 'msg' && !top.openKey) goBack();       // se abrió desde la lista: volver en el historial
-    else { openKey = ''; renderMsgs(); }                          // si no, simplemente enseñar la lista
-  };
+  $('mBack').onclick = () => closeThread();
   $('mReload').onclick = () => loadMsgs(true);
 
   // ---- direct price (public Airbnb price × 0.85, rounded up to 5 €) ----
@@ -1235,10 +1238,16 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
   const W = () => document.documentElement.clientWidth;
   const EASE = 'cubic-bezier(.22,.8,.24,1)';
   function slideTo(el, x, ms, cb) {
-    el.style.transition = `transform ${ms}ms ${EASE}`; el.style.transform = x ? `translateX(${x}px)` : 'translateX(0)';
-    let done = false; const fin = () => { if (done) return; done = true; el.style.transition = ''; cb && cb(); };
-    el.addEventListener('transitionend', fin, { once: true }); setTimeout(fin, ms + 80);
+    stopSlide(el);
+    let timer = 0;
+    const onEnd = e => { if (e.target === el && e.propertyName === 'transform') fin(); };   // no las transiciones de los botones de dentro
+    const clean = () => { clearTimeout(timer); el.removeEventListener('transitionend', onEnd); el._stop = null; el.style.transition = ''; };
+    const fin = () => { clean(); cb && cb(); };
+    el._stop = clean;
+    el.addEventListener('transitionend', onEnd); timer = setTimeout(fin, ms + 80);
+    el.style.transition = `transform ${ms}ms ${EASE}`; el.style.transform = `translateX(${x}px)`;
   }
+  function stopSlide(el) { if (el._stop) el._stop(); }
   const msFor = (dist, vel) => Math.max(140, Math.min(300, Math.abs(dist) / Math.max(Math.abs(vel), 1.4)));
   function hSwipe(zone, o) {
     let x0 = 0, y0 = 0, dx = 0, st = 0, lx = 0, lt = 0, vel = 0;
@@ -1254,39 +1263,55 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
         const ax = Math.abs(x - x0), ay = Math.abs(y - y0);
         if (ax < 9 && ay < 9) return;
         if (ay > ax * 0.75 || window.PULLING || !o.dir(x - x0)) { st = -1; return; }
-        st = 2; x0 = x - Math.sign(x - x0); o.start();
+        st = 2; x0 = x - Math.sign(x - x0) - (o.start() || 0);   // start() puede devolver dónde estaba ya el panel
       }
       if (e.cancelable) e.preventDefault();
       dx = x - x0;
       const dt = e.timeStamp - lt; if (dt > 0) vel = 0.6 * vel + 0.4 * ((x - lx) / dt); lx = x; lt = e.timeStamp;
       o.move(dx);
     }, { passive: false });
-    const fin = cancel => { if (st === 2) { const go = !cancel && o.dir(dx) && (Math.abs(dx) > W() * 0.4 || (Math.abs(vel) > 0.45 && Math.sign(vel) === Math.sign(dx))); o.end(go, dx, vel); } st = 0; };
-    zone.addEventListener('touchend', () => fin(false)); zone.addEventListener('touchcancel', () => fin(true));
+    const fin = (cancel, now) => {
+      if (st === 2) {
+        if (now - lt > 90) vel = 0;                          // dedo parado antes de soltar: cuenta la posición, no la velocidad
+        const v = vel * Math.sign(dx);                       // > 0: sigue hacia fuera; < 0: el dedo vuelve atrás
+        o.end(!cancel && o.dir(dx) && v > -0.25 && (Math.abs(dx) > W() * 0.4 || (v > 0.45 && Math.abs(dx) > 20)), dx, vel);
+      }
+      st = 0;
+    };
+    zone.addEventListener('touchend', e => fin(false, e.timeStamp)); zone.addEventListener('touchcancel', e => fin(true, e.timeStamp));
   }
   const noDrag = e => e.target.closest('input, textarea, select, .compose, details, .copybox');
 
   // chat: deslizar a la derecha para volver a la lista (como Telegram)
+  const thread = $('mThread'), under = [$('mList'), document.querySelector('#pgMsg .ptitle')];   // lo que hay debajo se mueve un poco
+  const underTo = (x, ms) => under.forEach(el => { el.style.transition = ms ? `transform ${ms}ms ${EASE}` : ''; el.style.transform = x === null ? '' : `translateX(${x}px)`; });
+  function threadRest() { msgBusy = ''; thread.style.transform = ''; underTo(null); if (msgLate) { msgLate = false; renderMsgs(); } }
   function slideInThread() {
-    const th = $('mThread'), li = $('mList'), w = W();
-    th.style.transition = 'none'; th.style.transform = `translateX(${w}px)`; void th.offsetWidth;
-    slideTo(th, 0, 260); li.style.transition = `transform 260ms ${EASE}`; li.style.transform = `translateX(${-w * 0.25}px)`;
+    const w = W(); msgBusy = 'in';
+    thread.style.transform = `translateX(${w}px)`; underTo(0); void thread.offsetWidth;
+    slideTo(thread, 0, 260, threadRest); underTo(-w * 0.25, 260);
   }
   function closeThread(vel, from) {
-    const th = $('mThread'), li = $('mList'), w = W();
-    const ms = msFor(w - (from || 0), vel || 0);
-    li.style.transition = `transform ${ms}ms ${EASE}`; li.style.transform = 'translateX(0)';
-    slideTo(th, w, ms, () => { li.style.transition = ''; $('mBack').onclick(); th.style.transform = ''; li.style.transform = ''; });
+    if (msgBusy === 'out' || !openKey) return;
+    const w = W(), ms = msFor(w - (from || 0), vel || 0); msgBusy = 'out';
+    if (!from) { thread.style.transform = 'translateX(0)'; underTo(-w * 0.25); void thread.offsetWidth; }
+    underTo(0, ms);
+    slideTo(thread, w, ms, () => {
+      // primero se quita el chat de la pantalla y después se ajusta el historial (que responde más tarde)
+      openKey = ''; thread.classList.remove('on'); threadRest();
+      const top = navStack[navStack.length - 1];
+      if (tab === 'msg' && top && top.tab === 'msg' && !top.openKey) goBack();
+    });
   }
-  hSwipe($('mThread'), {
-    can: e => tab === 'msg' && openKey && !noDrag(e),
+  hSwipe(thread, {
+    can: e => tab === 'msg' && openKey && msgBusy !== 'out' && !e.target.closest('input, textarea, select'),
     dir: dx => dx > 0,
-    start: () => { $('mThread').style.transition = ''; $('mList').style.transition = ''; $('mThread').classList.add('drag'); },
-    move: dx => { const w = W(), x = Math.max(0, dx); $('mThread').style.transform = `translateX(${x}px)`; $('mList').style.transform = `translateX(${-0.25 * (w - x)}px)`; },
-    end: (go, dx, vel) => { $('mThread').classList.remove('drag');
+    start: () => { const x = msgBusy ? new DOMMatrix(getComputedStyle(thread).transform).m41 : 0; stopSlide(thread); msgBusy = 'drag'; return x; },
+    move: dx => { const w = W(), x = Math.max(0, Math.min(w, dx)); thread.style.transform = `translateX(${x}px)`; underTo(-0.25 * (w - x)); },
+    end: (go, dx, vel) => {
       if (go) return closeThread(vel, dx);
-      const ms = msFor(dx, vel); slideTo($('mThread'), 0, ms);
-      $('mList').style.transition = `transform ${ms}ms ${EASE}`; $('mList').style.transform = `translateX(${-W() * 0.25}px)`; }
+      const ms = msFor(dx, vel); underTo(-W() * 0.25, ms); slideTo(thread, 0, ms, threadRest);
+    }
   });
 
   // Recap: deslizar = día anterior / siguiente
@@ -1348,6 +1373,7 @@ try { if (!PIN) PIN = localStorage.getItem('albusPin') || ''; } catch (e) {}
     if ($('sheet').classList.contains('open') && sheetPushed) { sheetPushed = false; $('sheet').classList.remove('open'); navStack.pop(); return; }
     const st = navStack.pop(); if (!st) return;
     restoring = true;
+    if (st.tab === 'msg' && tab === 'msg' && !st.openKey && openKey) { restoring = false; closeThread(); return; }   // atrás del móvil: también animado
     if (st.tab !== tab) showTab(st.tab);
     if (st.tab === 'msg' && (openKey || '') !== st.openKey) { openKey = st.openKey; if (msgs) renderMsgs(); }
     restoring = false;
