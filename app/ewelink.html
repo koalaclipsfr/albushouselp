@@ -23,7 +23,7 @@ const EXEC = 'https://script.google.com/macros/s/AKfycbyuiqs2txlGSNSJP3uerXycoMF
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 history.replaceState(null, '', location.pathname); // que el código no se quede en el historial
-const done = (h, p, extra) => { $('h').textContent = h; $('p').textContent = p; $('x').innerHTML = (extra || '') + '<a class="btn" href="./">Volver a la app</a>'; };
+const done = (h, p, extra) => { $('h').textContent = h; $('p').textContent = p; $('x').innerHTML = (extra || '') + '<a class="btn" href="https://albushouselp.github.io/app/">Volver a la app</a>'; };
 if (!q.get('code')) done('No ha llegado el permiso', 'Vuelve a la app y pulsa otra vez «Conectar eWeLink».');
 else fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ fn: 'doorAuth', args: [q.get('code'), q.get('region') || 'eu', q.get('state') || ''] }) })
   .then(r => r.json())
